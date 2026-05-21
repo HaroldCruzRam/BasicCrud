@@ -1,0 +1,60 @@
+# ===================================================================
+# Archivo docker-compose en donde se definen los servicios, redes y
+# volúmenes necesarios para ejecutar WSO2 API Manager y la API
+# basicCrud
+# ===================================================================
+
+services:
+  
+  # -- API MySQL
+  mysql:
+    image: mysql:8.0
+    container_name: backend_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: admin123
+      MYSQL_DATABASE: basic_crud_db
+      MYSQL_USER: apiuser
+      MYSQL_PASSWORD: api123
+    ports:
+      - "${MYSQL_PORT}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-u", "apiuser", "-papi123"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - wso2net
+
+  # -- API Backend
+  backend:
+    build: 
+      context: .
+      dockerfile: dockerfiles/backend/Dockerfile
+    container_name: springboot_backend
+    restart: unless-stopped
+
+    env_file:
+      - ./backend/backend.env
+    ports:
+      - "${BACKEND_PORT}:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/actuator/health"]
+      interval: 15s
+      start_period: 60s
+      retries: 10
+    networks:
+      - wso2net
+
+volumes:
+  mysql_data:
+
+networks:
+  wso2net:
+    driver: bridge
